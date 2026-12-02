@@ -18,8 +18,9 @@ import {
 } from "@/components/ui/select";
 
 const AccountSettingsSection = () => {
-  const { signOut } = useAuth();
+  const { user, signOut, refreshUser } = useAuth();
   const { profile, updateProfile } = useProfile();
+  const hasPassword = user?.hasPassword !== false;
 
   // Password state
   const [currentPassword, setCurrentPassword] = useState("");
@@ -55,8 +56,12 @@ const AccountSettingsSection = () => {
 
     setIsUpdatingPassword(true);
     try {
-      await api.put("/auth/change-password", { currentPassword, newPassword });
-      toast.success("Password updated successfully");
+      await api.put("/auth/change-password", {
+        ...(hasPassword ? { currentPassword } : {}),
+        newPassword,
+      });
+      await refreshUser();
+      toast.success(hasPassword ? "Password updated successfully" : "Password set successfully");
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
@@ -88,24 +93,28 @@ const AccountSettingsSection = () => {
             Password & Security
           </CardTitle>
           <CardDescription>
-            Update your password regularly to keep your FitKart account secure.
+            {hasPassword
+              ? "Update your password regularly to keep your FitKart account secure."
+              : "You signed in with Google. Set a password if you also want to sign in with email and password."}
           </CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handlePasswordChange} className="space-y-4 max-w-md">
+            {hasPassword && (
+              <div className="space-y-1.5">
+                <Label htmlFor="currentPassword">Current Password</Label>
+                <Input
+                  id="currentPassword"
+                  type="password"
+                  required
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  placeholder="Enter current password"
+                />
+              </div>
+            )}
             <div className="space-y-1.5">
-              <Label htmlFor="currentPassword">Current Password</Label>
-              <Input
-                id="currentPassword"
-                type="password"
-                required
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                placeholder="Enter current password"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="newPassword">New Password</Label>
+              <Label htmlFor="newPassword">{hasPassword ? "New Password" : "Set Password"}</Label>
               <Input
                 id="newPassword"
                 type="password"
@@ -128,7 +137,7 @@ const AccountSettingsSection = () => {
             </div>
             <Button type="submit" variant="gold" disabled={isUpdatingPassword}>
               {isUpdatingPassword && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-              Update Password
+              {hasPassword ? "Update Password" : "Set Password"}
             </Button>
           </form>
         </CardContent>

@@ -16,7 +16,13 @@ const addressSchema = new mongoose.Schema({
 
 const userSchema = new mongoose.Schema({
   email: { type: String, required: true, unique: true, lowercase: true, trim: true },
-  password: { type: String, required: true, minlength: 4 },
+  password: {
+    type: String,
+    required: function () { return !this.googleId; },
+    minlength: 4,
+  },
+  googleId: { type: String, unique: true, sparse: true },
+  authProvider: { type: String, enum: ['local', 'google', 'both'], default: 'local' },
   fullName: { type: String, trim: true },
   phone: { type: String, trim: true },
   avatarUrl: String,
@@ -44,17 +50,21 @@ const userSchema = new mongoose.Schema({
 
 // Hash password before save
 userSchema.pre('save', async function (next) {
-  if (!this.isModified('password')) return next();
+  if (!this.isModified('password') || !this.password) return next();
   this.password = await bcrypt.hash(this.password, 12);
   next();
 });
 
 userSchema.methods.comparePassword = async function (candidatePassword) {
+  if (!this.password) return false;
   return bcrypt.compare(candidatePassword, this.password);
 };
 
 userSchema.methods.toSafeObject = function () {
   const obj = this.toObject();
+  obj.hasPassword = obj.password !== undefined
+    ? Boolean(obj.password)
+    : obj.authProvider !== 'google';
   delete obj.password;
   return obj;
 };
