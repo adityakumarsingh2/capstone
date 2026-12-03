@@ -5,6 +5,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { getImageUrl } from "@/lib/api";
 import { useAuth } from "@/hooks/useAuth";
 import { useCart } from "@/hooks/useCart";
 import { useWishlist } from "@/hooks/useWishlist";
@@ -143,8 +144,17 @@ const Navbar = () => {
                     size="sm"
                     className="ml-1 h-9 gap-1.5 px-2.5 text-muted-foreground hover:text-foreground hover:bg-muted/60"
                   >
-                    <div className="w-6 h-6 rounded-full bg-accent/20 border border-accent/30 flex items-center justify-center text-accent text-xs font-bold shrink-0">
-                      {user.email?.[0]?.toUpperCase() || <User className="w-3 h-3" />}
+                    <div className="w-6 h-6 rounded-full bg-accent/20 border border-accent/30 flex items-center justify-center text-accent text-xs font-bold shrink-0 overflow-hidden">
+                      {user.avatarUrl ? (
+                        <img
+                          src={getImageUrl(user.avatarUrl)}
+                          alt={user.fullName || user.email}
+                          className="w-full h-full object-cover"
+                          referrerPolicy="no-referrer"
+                        />
+                      ) : (
+                        user.email?.[0]?.toUpperCase() || <User className="w-3 h-3" />
+                      )}
                     </div>
                     <ChevronDown className="w-3.5 h-3.5 opacity-60" />
                   </Button>

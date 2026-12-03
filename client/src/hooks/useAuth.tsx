@@ -7,6 +7,9 @@ export interface User {
   fullName?: string;
   phone?: string;
   avatarUrl?: string;
+  googleId?: string;
+  authProvider?: 'local' | 'google' | 'both';
+  hasPassword?: boolean;
   role: 'customer' | 'admin';
   isBlocked?: boolean;
   bodyMeasurements?: {
@@ -50,6 +53,7 @@ interface AuthContextType {
   loading: boolean;
   signUp: (email: string, password: string, fullName?: string) => Promise<{ error: any }>;
   signIn: (email: string, password: string) => Promise<{ error: any }>;
+  signInWithGoogle: (credential: string) => Promise<{ error: any }>;
   signOut: () => Promise<void>;
   refreshUser: () => Promise<void>;
 }
@@ -113,6 +117,20 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
+  const signInWithGoogle = async (credential: string) => {
+    try {
+      const { data } = await api.post('/auth/google', { credential });
+      if (data.success) {
+        localStorage.setItem('fitkart_token', data.token);
+        setUser(data.user);
+        return { error: null };
+      }
+      return { error: { message: data.message } };
+    } catch (err: any) {
+      return { error: { message: err.response?.data?.message || 'Google sign-in failed' } };
+    }
+  };
+
   const signOut = async () => {
     localStorage.removeItem('fitkart_token');
     setUser(null);
@@ -121,7 +139,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const refreshUser = async () => { await loadUser(); };
 
   return (
-    <AuthContext.Provider value={{ user, loading, signUp, signIn, signOut, refreshUser }}>
+    <AuthContext.Provider value={{ user, loading, signUp, signIn, signInWithGoogle, signOut, refreshUser }}>
       {children}
     </AuthContext.Provider>
   );

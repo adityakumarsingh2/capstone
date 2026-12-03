@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
+import { GoogleLogin, CredentialResponse } from '@react-oauth/google';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuth } from '@/hooks/useAuth';
+import { isGoogleAuthConfigured } from '@/App';
 import { Sparkles, Eye, EyeOff, ArrowLeft, Wand2, CheckCircle2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { z } from 'zod';
@@ -24,9 +26,10 @@ const AuthPage = () => {
   const [fullName, setFullName] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
 
-  const { signUp, signIn, user } = useAuth();
+  const { signUp, signIn, signInWithGoogle, user } = useAuth();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -76,6 +79,32 @@ const AuthPage = () => {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleGoogleSuccess = async (credentialResponse: CredentialResponse) => {
+    if (!credentialResponse.credential) {
+      toast.error('Google did not return a credential. Please try again.');
+      return;
+    }
+
+    setIsGoogleLoading(true);
+    try {
+      const { error } = await signInWithGoogle(credentialResponse.credential);
+      if (error) {
+        toast.error(error.message || 'Google sign-in failed');
+      } else {
+        toast.success(isSignUp ? 'Account ready! Welcome to Fitkart.' : 'Welcome back!');
+        navigate('/');
+      }
+    } catch {
+      toast.error('An unexpected error occurred during Google sign-in.');
+    } finally {
+      setIsGoogleLoading(false);
+    }
+  };
+
+  const handleGoogleError = () => {
+    toast.error('Google sign-in was cancelled or failed. Please try again.');
   };
 
   return (
@@ -171,7 +200,7 @@ const AuthPage = () => {
               type="submit"
               variant="gold"
               className="w-full h-11 text-sm font-semibold rounded-xl shadow-gold/30 mt-2"
-              disabled={isLoading}
+              disabled={isLoading || isGoogleLoading}
             >
               {isLoading ? (
                 <span className="flex items-center gap-2">
@@ -181,6 +210,62 @@ const AuthPage = () => {
               ) : isSignUp ? 'Create Account' : 'Sign In'}
             </Button>
           </form>
+
+          {/* Divider */}
+          <div className="relative my-6">
+            <div className="absolute inset-0 flex items-center">
+              <span className="w-full border-t border-border/70" />
+            </div>
+            <div className="relative flex justify-center text-xs uppercase tracking-wider">
+              <span className="bg-background px-3 text-muted-foreground">Or continue with</span>
+            </div>
+          </div>
+
+          {/* Google Auth */}
+          <div className="flex justify-center">
+            {isGoogleAuthConfigured ? (
+              <div className={isGoogleLoading ? 'pointer-events-none opacity-60' : 'w-full flex justify-center'}>
+                <GoogleLogin
+                  onSuccess={handleGoogleSuccess}
+                  onError={handleGoogleError}
+                  text={isSignUp ? 'signup_with' : 'signin_with'}
+                  shape="rectangular"
+                  theme="outline"
+                  size="large"
+                  width="384"
+                />
+              </div>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full h-11 rounded-xl border-border/80 gap-2.5 text-sm font-medium"
+                onClick={() =>
+                  toast.info('Configure VITE_GOOGLE_CLIENT_ID in client/.env to enable Google Sign-In.')
+                }
+              >
+                <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    fill="#4285F4"
+                    d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+                  />
+                  <path
+                    fill="#34A853"
+                    d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
+                  />
+                  <path
+                    fill="#FBBC05"
+                    d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
+                  />
+                  <path
+                    fill="#EA4335"
+                    d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
+                  />
+                </svg>
+                {isSignUp ? 'Sign up with Google' : 'Sign in with Google'}
+              </Button>
+            )}
+          </div>
 
           {/* Toggle */}
           <p className="mt-7 text-center text-sm text-muted-foreground">
